@@ -1,10 +1,482 @@
 <!DOCTYPE html>
-<html>
+<html lang="ko">
 <head>
-    <title>eundan의 멋진 홈페이지</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>5분 수학 스프린트</title>
+  <style>
+    :root {
+      --bg: #f4f7ff;
+      --card: #ffffff;
+      --primary: #3158ff;
+      --text: #1d2740;
+      --muted: #63708f;
+      --good: #0f9d58;
+      --bad: #d93025;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Pretendard", "Noto Sans KR", system-ui, sans-serif;
+      color: var(--text);
+      background: linear-gradient(160deg, #edf2ff, var(--bg));
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .container { max-width: 980px; margin: 0 auto; display: grid; gap: 16px; }
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 10px 24px rgba(33, 56, 138, 0.08);
+    }
+    h1, h2, h3 { margin: 0 0 12px; }
+    p { margin: 6px 0; line-height: 1.45; }
+    ul { margin: 8px 0; }
+    .muted { color: var(--muted); }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    input, select, button {
+      border: 1px solid #d8def5;
+      border-radius: 10px;
+      font-size: 1rem;
+      padding: 10px 12px;
+      background: #fff;
+    }
+    button { background: var(--primary); color: white; border: 0; cursor: pointer; font-weight: 700; }
+    button.secondary { background: #e8eeff; color: #2741a8; }
+    .hidden { display: none; }
+    .problem { font-size: clamp(1.5rem, 3vw, 2.2rem); font-weight: 800; margin: 12px 0; }
+    .status { font-weight: 700; min-height: 24px; }
+    .good { color: var(--good); }
+    .bad { color: var(--bad); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+    .kpi { background: #f8faff; border: 1px solid #e4eaff; border-radius: 12px; padding: 12px; }
+    .kpi b { font-size: 1.2rem; }
+    .tag { display: inline-block; margin: 6px 6px 0 0; background: #ecf1ff; color: #3250ba; font-size: 0.85rem; border-radius: 999px; padding: 6px 10px; }
+    .mini { font-size: 0.9rem; }
+    .history-list { padding-left: 18px; margin: 8px 0 0; }
+  </style>
 </head>
 <body>
-    <h1>안녕하세요, eundan.github.io 입니다!</h1>
-    <p>이 파일이 바로 당신의 홈페이지 메인 화면입니다. 이제 내용을 꾸며보세요!</p>
+  <main class="container">
+    <section id="intro" class="card">
+      <h1>⚡ 5분 수학 스프린트</h1>
+      <p>매일 아침 5분, <b>정확도 + 속도</b>를 동시에 키우는 개인 연산 훈련 앱입니다.</p>
+      <p class="muted">인지과학 원리(짧은 집중, 즉시 피드백, 점진 난이도, 오답 반복 학습)를 적용했습니다.</p>
+      <h3>빠른 안내</h3>
+      <ul>
+        <li>학년(초1 / 중1)을 선택하면 맞춤 문제를 냅니다.</li>
+        <li>자주 틀린 유형은 복습 큐에 저장되어 세션 중 다시 등장합니다.</li>
+        <li>매일 기록이 브라우저에 저장되어 최근 7일 추세를 확인합니다.</li>
+      </ul>
+      <div class="row">
+        <label>사용자 이름 <input id="nameInput" placeholder="예: 민지" /></label>
+        <label>학년
+          <select id="levelSelect">
+            <option value="elem1">초등 1학년</option>
+            <option value="mid1">중학교 1학년</option>
+          </select>
+        </label>
+        <label>훈련 시간
+          <select id="durationSelect">
+            <option value="300">5분(권장)</option>
+            <option value="180">3분(짧게)</option>
+            <option value="60">1분(데모)</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <button id="startBtn">설명 확인 후 시작</button>
+        <button id="demoBtn" class="secondary">바로 데모 시작(30초)</button>
+      </div>
+      <p class="muted">먼저 설명을 보고, 필요하면 피드백을 입력한 뒤 시작하세요.</p>
+      <div class="row">
+        <input id="feedbackInput" style="flex:1; min-width:250px;" placeholder="시작 전 수정 요청(예: 곱셈을 더 많이 내줘)" />
+        <button class="secondary" id="applyFeedbackBtn">설정에 반영</button>
+      </div>
+      <p id="feedbackStatus" class="status muted"></p>
+      <p id="savedSummary" class="mini muted"></p>
+    </section>
+
+    <section id="session" class="card hidden">
+      <div class="row" style="justify-content:space-between;">
+        <h2 id="sessionTitle">오늘의 5분 훈련</h2>
+        <div><b id="timer">05:00</b></div>
+      </div>
+      <p class="muted">정확하게 먼저, 그다음 빠르게! 틀리면 비슷한 문제를 바로 다시 풉니다.</p>
+      <div class="grid">
+        <div class="kpi">진행 문제<br><b id="progress">0 / 0</b></div>
+        <div class="kpi">정확도<br><b id="accuracy">0%</b></div>
+        <div class="kpi">평균 반응시간<br><b id="avgTime">0.0초</b></div>
+        <div class="kpi">현재 난이도<br><b id="difficultyBadge">1</b></div>
+      </div>
+      <div class="problem" id="problemText">문제를 준비 중...</div>
+      <div class="row">
+        <input id="answerInput" type="number" placeholder="정답 입력" />
+        <button id="submitBtn">제출</button>
+      </div>
+      <p id="answerStatus" class="status"></p>
+      <p id="hintText" class="muted"></p>
+    </section>
+
+    <section id="result" class="card hidden">
+      <h2>수고했어요! 오늘의 결과</h2>
+      <div class="grid">
+        <div class="kpi">총 문제 수<br><b id="totalSolved">0</b></div>
+        <div class="kpi">정답 수<br><b id="totalCorrect">0</b></div>
+        <div class="kpi">정확도<br><b id="finalAcc">0%</b></div>
+        <div class="kpi">오늘 난이도 변화<br><b id="finalDifficulty">1 → 1</b></div>
+      </div>
+      <h3>반복 오답 유형</h3>
+      <div id="mistakeTags"></div>
+      <h3>최근 7일 추세</h3>
+      <ol id="historyList" class="history-list"></ol>
+
+      <h3>오늘 체감 난이도</h3>
+      <div class="row">
+        <button class="secondary difficulty" data-diff="쉬움">쉬움</button>
+        <button class="secondary difficulty" data-diff="보통">보통</button>
+        <button class="secondary difficulty" data-diff="어려움">어려움</button>
+      </div>
+      <p id="jokeFeedback" class="status good"></p>
+      <button id="restartBtn">다시 시작</button>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "mathSprintProfileV2";
+
+    const state = {
+      profile: { name: "학습자", level: "elem1", tweaks: "", history: [] },
+      durationSec: 300,
+      startedAt: 0,
+      current: null,
+      solved: 0,
+      correct: 0,
+      reactionTimes: [],
+      wrongByType: {},
+      reviewQueue: [],
+      interval: null,
+      targetCount: { elem1: 22, mid1: 28 },
+      difficultyStage: 1,
+      startDifficulty: 1
+    };
+
+    const LEVELS = {
+      elem1: { label: "초등 1학년", ops: ["+", "-"], baseMax: 12 },
+      mid1: { label: "중학교 1학년", ops: ["+", "-", "*", "/"], baseMax: 80 }
+    };
+
+    const tweaks = { multiplicationBoost: false };
+    const $ = (id) => document.getElementById(id);
+    const choose = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const todayKey = () => new Date().toISOString().slice(0, 10);
+
+    function loadProfile() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (!saved || typeof saved !== "object") return;
+        state.profile = {
+          name: saved.name || "학습자",
+          level: saved.level || "elem1",
+          tweaks: saved.tweaks || "",
+          history: Array.isArray(saved.history) ? saved.history : []
+        };
+      } catch (_) {
+        state.profile = { name: "학습자", level: "elem1", tweaks: "", history: [] };
+      }
+    }
+
+    function persistProfile() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.profile));
+    }
+
+    function renderSavedSummary() {
+      const last = state.profile.history[state.profile.history.length - 1];
+      if (!last) {
+        $("savedSummary").textContent = "저장된 기록이 아직 없어요. 오늘 첫 기록을 만들어봐요!";
+        return;
+      }
+      $("savedSummary").textContent = `최근 기록: ${last.date} · 정확도 ${last.accuracy}% · 평균 ${last.avgSec}초`;
+    }
+
+    function getRangeByDifficulty(level) {
+      const stage = state.difficultyStage;
+      if (level === "elem1") {
+        return stage === 1 ? 10 : stage === 2 ? 20 : 30;
+      }
+      return stage === 1 ? 30 : stage === 2 ? 80 : 160;
+    }
+
+    function weightedOp(level) {
+      const ops = [...LEVELS[level].ops];
+      if (tweaks.multiplicationBoost && ops.includes("*")) ops.push("*", "*");
+      const weakOps = Object.entries(state.wrongByType)
+        .filter(([, count]) => count >= 2)
+        .map(([type]) => type.split("_")[0]);
+      if (weakOps.length) ops.push(...weakOps);
+      return choose(ops);
+    }
+
+    function createProblemByType(level, forcedType = null) {
+      const op = forcedType || weightedOp(level);
+      const max = getRangeByDifficulty(level);
+      let a, b, answer, type;
+
+      if (level === "elem1") {
+        a = Math.floor(Math.random() * (max + 1));
+        b = Math.floor(Math.random() * (max + 1));
+        if (op === "-") {
+          if (a < b) [a, b] = [b, a];
+          answer = a - b;
+          type = "-_basic";
+        } else {
+          answer = a + b;
+          type = "+_basic";
+        }
+      } else {
+        if (op === "/") {
+          b = Math.floor(Math.random() * 9) + 2;
+          answer = Math.floor(Math.random() * (Math.floor(max / 10) + 4)) - 3;
+          a = b * answer;
+          type = "/_integer";
+        } else if (op === "*") {
+          const n = Math.min(12, Math.floor(max / 10) + 4);
+          a = Math.floor(Math.random() * (2 * n + 1)) - n;
+          b = Math.floor(Math.random() * (2 * n + 1)) - n;
+          answer = a * b;
+          type = "*_signed";
+        } else if (op === "-") {
+          a = Math.floor(Math.random() * (max * 2 + 1)) - max;
+          b = Math.floor(Math.random() * (max * 2 + 1)) - max;
+          answer = a - b;
+          type = "-_signed";
+        } else {
+          a = Math.floor(Math.random() * (max * 2 + 1)) - max;
+          b = Math.floor(Math.random() * (max * 2 + 1)) - max;
+          answer = a + b;
+          type = "+_signed";
+        }
+      }
+      return { expr: `${a} ${op} ${b} = ?`, answer, type, started: Date.now(), review: false };
+    }
+
+    function generateProblem() {
+      if (state.reviewQueue.length > 0 && Math.random() < 0.45) {
+        const item = state.reviewQueue.shift();
+        item.started = Date.now();
+        item.review = true;
+        return item;
+      }
+      return createProblemByType(state.profile.level);
+    }
+
+    function updateDifficulty() {
+      if (state.solved < 6) return;
+      const acc = Math.round((state.correct / state.solved) * 100);
+      if (acc >= 90 && state.difficultyStage < 3) state.difficultyStage += 1;
+      if (acc <= 70 && state.difficultyStage > 1) state.difficultyStage -= 1;
+      $("difficultyBadge").textContent = String(state.difficultyStage);
+    }
+
+    function updateKPIs() {
+      const total = state.solved;
+      const acc = total ? Math.round((state.correct / total) * 100) : 0;
+      const avg = state.reactionTimes.length
+        ? (state.reactionTimes.reduce((a, b) => a + b, 0) / state.reactionTimes.length / 1000).toFixed(1)
+        : "0.0";
+      $("progress").textContent = `${state.solved} / ${state.targetCount[state.profile.level]}`;
+      $("accuracy").textContent = `${acc}%`;
+      $("avgTime").textContent = `${avg}초`;
+      $("difficultyBadge").textContent = String(state.difficultyStage);
+    }
+
+    function renderProblem() {
+      state.current = generateProblem();
+      $("problemText").textContent = state.current.review ? `${state.current.expr} (복습)` : state.current.expr;
+      $("answerInput").value = "";
+      $("answerInput").focus();
+      $("hintText").textContent = "";
+      updateKPIs();
+    }
+
+    function submitAnswer() {
+      const val = $("answerInput").value;
+      if (val === "") return;
+      const num = Number(val);
+      const rt = Date.now() - state.current.started;
+      state.reactionTimes.push(rt);
+      state.solved += 1;
+
+      if (num === state.current.answer) {
+        state.correct += 1;
+        $("answerStatus").textContent = state.current.review ? "복습 정답! 약점이 강점으로 바뀌는 중!" : "정답! 정확하게 잘했어요.";
+        $("answerStatus").className = "status good";
+      } else {
+        const key = state.current.type;
+        state.wrongByType[key] = (state.wrongByType[key] || 0) + 1;
+        const op = key.split("_")[0];
+        state.reviewQueue.push(createProblemByType(state.profile.level, op));
+        $("answerStatus").textContent = `아쉽지만 오답! 정답은 ${state.current.answer}`;
+        $("answerStatus").className = "status bad";
+        $("hintText").textContent = `복습 큐 추가: ${key.replace("_", " ")} 유형 문제를 다시 만나요.`;
+      }
+
+      updateDifficulty();
+      const elapsed = Math.floor((Date.now() - state.startedAt) / 1000);
+      if (elapsed >= state.durationSec || state.solved >= state.targetCount[state.profile.level]) {
+        endSession();
+      } else {
+        renderProblem();
+      }
+    }
+
+    function startTimer() {
+      state.startedAt = Date.now();
+      state.interval = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - state.startedAt) / 1000);
+        const remain = Math.max(0, state.durationSec - elapsed);
+        const mm = String(Math.floor(remain / 60)).padStart(2, "0");
+        const ss = String(remain % 60).padStart(2, "0");
+        $("timer").textContent = `${mm}:${ss}`;
+        if (remain <= 0) endSession();
+      }, 250);
+    }
+
+    function recordHistory() {
+      const acc = state.solved ? Math.round((state.correct / state.solved) * 100) : 0;
+      const avg = state.reactionTimes.length
+        ? (state.reactionTimes.reduce((a, b) => a + b, 0) / state.reactionTimes.length / state.reactionTimes.length / 1000).toFixed(1)
+        : "0.0";
+      const entry = {
+        date: todayKey(),
+        level: state.profile.level,
+        solved: state.solved,
+        correct: state.correct,
+        accuracy: acc,
+        avgSec: avg,
+        startDifficulty: state.startDifficulty,
+        endDifficulty: state.difficultyStage
+      };
+
+      const i = state.profile.history.findIndex((h) => h.date === entry.date && h.level === entry.level);
+      if (i >= 0) state.profile.history[i] = entry;
+      else state.profile.history.push(entry);
+
+      state.profile.history = state.profile.history.slice(-30);
+      persistProfile();
+    }
+
+    function renderHistory() {
+      const list = $("historyList");
+      const recent = [...state.profile.history].slice(-7).reverse();
+      if (!recent.length) {
+        list.innerHTML = "<li>아직 기록이 없어요.</li>";
+        return;
+      }
+      list.innerHTML = recent
+        .map((h) => `<li>${h.date} [${h.level === "elem1" ? "초1" : "중1"}] · 정확도 ${h.accuracy}% · 평균 ${h.avgSec}초</li>`)
+        .join("");
+    }
+
+    function endSession() {
+      clearInterval(state.interval);
+      recordHistory();
+
+      $("session").classList.add("hidden");
+      $("result").classList.remove("hidden");
+      $("totalSolved").textContent = String(state.solved);
+      $("totalCorrect").textContent = String(state.correct);
+      const acc = state.solved ? Math.round((state.correct / state.solved) * 100) : 0;
+      $("finalAcc").textContent = `${acc}%`;
+      $("finalDifficulty").textContent = `${state.startDifficulty} → ${state.difficultyStage}`;
+
+      const wrong = Object.entries(state.wrongByType).sort((a, b) => b[1] - a[1]);
+      $("mistakeTags").innerHTML = wrong.length
+        ? wrong.slice(0, 4).map(([k, v]) => `<span class="tag">${k.replace("_", " ")} · ${v}회</span>`).join("")
+        : "<span class='tag'>반복 오답 없음 👍</span>";
+
+      renderHistory();
+      renderSavedSummary();
+    }
+
+    function resetState() {
+      state.solved = 0;
+      state.correct = 0;
+      state.reactionTimes = [];
+      state.wrongByType = {};
+      state.reviewQueue = [];
+      state.current = null;
+      state.difficultyStage = 1;
+      state.startDifficulty = 1;
+      $("answerStatus").textContent = "";
+      $("jokeFeedback").textContent = "";
+      $("timer").textContent = "05:00";
+    }
+
+    function startSession(secOverride = null) {
+      state.profile.name = $("nameInput").value.trim() || state.profile.name || "학습자";
+      state.profile.level = $("levelSelect").value;
+      state.durationSec = secOverride || Number($("durationSelect").value);
+      state.profile.tweaks = $("feedbackInput").value.trim() || state.profile.tweaks;
+      persistProfile();
+
+      $("sessionTitle").textContent = `${state.profile.name}의 훈련 (${LEVELS[state.profile.level].label})`;
+      $("intro").classList.add("hidden");
+      $("result").classList.add("hidden");
+      $("session").classList.remove("hidden");
+      resetState();
+      renderProblem();
+      startTimer();
+    }
+
+    function addJoke(diff) {
+      const acc = state.solved ? Math.round((state.correct / state.solved) * 100) : 0;
+      const bank = {
+        쉬움: [
+          `${state.profile.name}님, 오늘은 계산이 너무 쉬웠죠? 실력이 +1이 아니라 +100!`,
+          `숫자들이 \"우리 너무 빨리 풀렸다\"고 항의 중이에요 😄`
+        ],
+        보통: [
+          "완벽한 보통 페이스! 수학도 운동처럼 꾸준함이 정답이에요.",
+          "오늘 결과는 평균이 아니라 평균 이상! 숫자들도 고개를 끄덕여요."
+        ],
+        어려움: [
+          "어려웠다고 느낀 건 뇌가 성장 중이라는 신호! 오늘도 실력 제곱 업!",
+          `${state.profile.name}님, 힘든 문제를 버틴 것 자체가 이미 정답에 가까운 태도예요!`
+        ]
+      };
+      $("jokeFeedback").textContent = `${choose(bank[diff])} (정확도 ${acc}%)`;
+    }
+
+    $("applyFeedbackBtn").addEventListener("click", () => {
+      const text = $("feedbackInput").value.trim();
+      state.profile.tweaks = text;
+      tweaks.multiplicationBoost = /곱셈|multiplication|\*/i.test(text);
+      $("feedbackStatus").textContent = text ? `요청 반영 완료: \"${text}\"` : "기본 설정으로 진행합니다.";
+      $("feedbackStatus").className = "status good";
+      persistProfile();
+    });
+
+    $("startBtn").addEventListener("click", () => startSession());
+    $("demoBtn").addEventListener("click", () => startSession(30));
+    $("submitBtn").addEventListener("click", submitAnswer);
+    $("answerInput").addEventListener("keydown", (e) => { if (e.key === "Enter") submitAnswer(); });
+    document.querySelectorAll(".difficulty").forEach((btn) => btn.addEventListener("click", () => addJoke(btn.dataset.diff)));
+    $("restartBtn").addEventListener("click", () => {
+      $("intro").classList.remove("hidden");
+      $("result").classList.add("hidden");
+      renderSavedSummary();
+    });
+
+    loadProfile();
+    $("nameInput").value = state.profile.name === "학습자" ? "" : state.profile.name;
+    $("levelSelect").value = state.profile.level;
+    $("feedbackInput").value = state.profile.tweaks;
+    tweaks.multiplicationBoost = /곱셈|multiplication|\*/i.test(state.profile.tweaks);
+    renderSavedSummary();
+  </script>
 </body>
 </html>
